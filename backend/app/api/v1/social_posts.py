@@ -92,16 +92,12 @@ def review_post(
 
 
 @router.post("/{post_id}/publish-now", response_model=ScheduledPostResponse)
-def publish_now(
+async def publish_now(
     post_id: uuid.UUID,
     admin: Employee = Depends(require_permission(Perm.ACCOUNTS_MANAGE_ALL)),
     db: Session = Depends(get_db),
 ):
-    """Admin: marks an approved post as published.
-    NOTE: does not call the Instagram Graph API yet; real publishing is a separate step."""
+    """Admin: publishes an approved post to Instagram now (simulated when the Meta app isn't set up).
+    A Meta error marks the post FAILED with the reason; it can be retried."""
     svc = PostService(db)
-    post = svc.get(admin, post_id)
-    if post.status != "APPROVED":
-        raise HTTPException(status_code=409, detail="Only approved posts can be published.")
-    SocialPostRepository(db).publish_post(post_id)
-    return svc.to_response(svc.get(admin, post_id))
+    return svc.to_response(await svc.publish_now(admin, post_id), admin)

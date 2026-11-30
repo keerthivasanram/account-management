@@ -21,6 +21,14 @@ export const OAuthCallbackPage = () => {
       const errorReason = searchParams.get('error_reason');
       const errorDescription = searchParams.get('error_description');
 
+      // The server already finished the connection (it is the Redirect URI) and sent the result here
+      if (searchParams.get('result') === 'connected') {
+        setResultData({ username: searchParams.get('username') });
+        setStatus('success');
+        setTimeout(() => navigate('/accounts'), 3000);
+        return;
+      }
+
       if (errorParam) {
         setStatus('error');
         setErrorMessage(errorDescription || errorReason || 'User denied Meta OAuth authorization.');

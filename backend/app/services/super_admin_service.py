@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
+from app.services.meta_config_service import load_meta_config
 from app.core.permissions import ROLE_LABELS
 from app.models.models import (
     AuditLog, Department, Employee, InstagramAccount, RegisteredDevice, SecurityIncident, Task,
@@ -23,6 +24,7 @@ PRIVILEGED_ACTIONS = (
     "employee_profile_updated", "employee_invited", "employee_invite_cancelled", "employee_offboarded",
     "employee_reactivated", "employee_sessions_revoked", "employees_imported", "employees_exported",
     "people_change_approved", "people_change_rejected",
+    "meta_app_configured", "meta_app_removed", "post_published", "post_publish_failed",
     # company policy & break-glass
     "org_settings_updated", "super_admin_bootstrapped", "all_sessions_revoked", "notice_sent",
     # payroll & attendance policy
@@ -54,8 +56,8 @@ class SuperAdminService:
             w.append({"level": "warning", "text": "Anyone who can sign in to Supabase gets an employee profile. Set ALLOWED_EMAIL_DOMAINS or turn off AUTO_PROVISION_EMPLOYEES."})
         if not settings.super_admin_emails:
             w.append({"level": "info", "text": "SUPER_ADMIN_EMAILS is empty; super admins cannot be re-bootstrapped if locked out."})
-        if not settings.META_APP_ID or not settings.META_APP_SECRET:
-            w.append({"level": "info", "text": "Meta app credentials are not configured; Instagram connections will fail."})
+        if not load_meta_config(self.db).configured:
+            w.append({"level": "info", "text": "Meta app is not connected, so Instagram connections and publishing are simulated. Set it up under Integrations."})
         from app.services.email_service import email_configured
         if not email_configured():
             w.append({"level": "warning", "text": "SMTP is not configured, so sign-in codes and invitation emails cannot be delivered."})
@@ -237,7 +239,7 @@ class SuperAdminService:
             },
             "integrations": {
                 "supabase_auth": bool(settings.SUPABASE_URL or settings.SUPABASE_JWT_SECRET),
-                "meta_oauth": bool(settings.META_APP_ID and settings.META_APP_SECRET),
+                "meta_oauth": load_meta_config(db).configured,
                 "email_smtp": bool(settings.SMTP_HOST and settings.SMTP_FROM),
             },
             "auth": {

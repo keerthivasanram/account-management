@@ -18,11 +18,13 @@ import {
 import { eventLabel, pulseTiles, waitingTone } from './superAdminModel';
 import Chevron3D from '../../components/three/Chevron3D';
 import CountUp from '../../components/motion/CountUp';
+import MetaAppPanel from './MetaAppPanel';
 
 const TABS = [
   ['overview', 'Overview'],
   ['admins', 'Admins & roles'],
   ['settings', 'Company policy'],
+  ['integrations', 'Integrations'],
   ['health', 'System health'],
   ['audit', 'Audit search'],
 ];
@@ -404,7 +406,7 @@ const HealthTab = ({ flash }) => {
           <Check ok={h.database.migrations_up_to_date} label="Migrations up to date"
             detail={`current ${h.database.migration_current || 'none (schema created without Alembic)'} · head ${h.database.migration_head}`} />
           <Check ok={h.integrations.supabase_auth} label="Supabase Auth configured" />
-          <Check ok={h.integrations.meta_oauth} label="Meta OAuth configured" />
+          <Check ok={h.integrations.meta_oauth} label="Meta app connected (Integrations tab)" />
           <Check ok={!h.auth.dev_shortcuts_enabled} label="Development shortcuts disabled" detail={`environment: ${h.environment}`} />
           <Check ok={!h.auth.auto_provision || h.auth.allowed_domains.length > 0} label="Sign-up restricted"
             detail={h.auth.auto_provision ? `auto-provision on · domains: ${h.auth.allowed_domains.join(', ') || 'any'}` : 'invite-only'} />
@@ -478,7 +480,7 @@ export const SuperAdminConsolePage = () => {
   const tab = TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'overview';
   const [feedback, setFeedback] = useState(null);
   const flash = (ok, text) => setFeedback({ ok, text });
-  const Tab = { overview: OverviewTab, admins: AdminsTab, settings: SettingsTab, health: HealthTab, audit: AuditTab }[tab];
+  const Tab = { overview: OverviewTab, admins: AdminsTab, settings: SettingsTab, integrations: MetaAppPanel, health: HealthTab, audit: AuditTab }[tab];
 
   return (
     <div className="space-y-6">

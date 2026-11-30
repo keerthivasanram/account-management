@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.permissions import Perm, require_permission
 from app.models.models import Employee
+from app.services.meta_config_service import MetaConfigService
 from app.services.org_settings_service import OrgSettingsService
 from app.services.super_admin_service import SuperAdminService
 
@@ -40,6 +41,34 @@ def update_org_settings(
     """Partial update; each key is validated. Changes are audit-logged with before/after values."""
     OrgSettingsService(db).update(changes, actor)
     return OrgSettingsService(db).describe()
+
+
+@router.get("/integrations/meta")
+def get_meta_app(
+    actor: Employee = Depends(require_permission(Perm.SETTINGS_MANAGE)),
+    db: Session = Depends(get_db),
+):
+    """Meta (Instagram) app connection: mode, App ID, Redirect URI. The secret is never returned."""
+    return MetaConfigService(db).describe()
+
+
+@router.put("/integrations/meta")
+def save_meta_app(
+    data: Dict[str, Any] = Body(..., examples=[{"app_id": "123456789012345", "app_secret": "…", "public_base_url": "https://abc.ngrok-free.app"}]),
+    actor: Employee = Depends(require_permission(Perm.SETTINGS_MANAGE)),
+    db: Session = Depends(get_db),
+):
+    """Save the Instagram App ID / secret / public address. Leave app_secret empty to keep the saved one."""
+    return MetaConfigService(db).save(data, actor)
+
+
+@router.delete("/integrations/meta")
+def remove_meta_app(
+    actor: Employee = Depends(require_permission(Perm.SETTINGS_MANAGE)),
+    db: Session = Depends(get_db),
+):
+    """Remove the saved credentials (falls back to environment settings, else simulation)."""
+    return MetaConfigService(db).clear(actor)
 
 
 @router.get("/health")

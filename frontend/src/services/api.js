@@ -82,6 +82,9 @@ export const api = {
     getHealth: () => apiClient.get('/super-admin/health'),
     searchAudit: (params) => apiClient.get('/super-admin/audit', { params }),
     revokeAllSessions: () => apiClient.post('/super-admin/sessions/revoke-all'),
+    getMetaApp: () => apiClient.get('/super-admin/integrations/meta'),
+    saveMetaApp: (data) => apiClient.put('/super-admin/integrations/meta', data),
+    removeMetaApp: () => apiClient.delete('/super-admin/integrations/meta'),
   },
 
   // Instagram Accounts
@@ -102,7 +105,8 @@ export const api = {
 
   // Meta OAuth Integrations
   integrations: {
-    getAuthorizeUrl: (accountId) => apiClient.get('/integrations/instagram/authorize', { params: { account_id: accountId } }),
+    // return_to: Instagram sends people back to the server, which then returns them to this app's address
+    getAuthorizeUrl: (accountId) => apiClient.get('/integrations/instagram/authorize', { params: { account_id: accountId, return_to: window.location.origin } }),
     callback: (code, state) => apiClient.get('/integrations/instagram/callback', { params: { code, state } }),
     disconnect: (accountId) => apiClient.post('/integrations/instagram/disconnect', { account_id: accountId }),
     validate: (accountId) => apiClient.post('/integrations/instagram/validate', { account_id: accountId }),

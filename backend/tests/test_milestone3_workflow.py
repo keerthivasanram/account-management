@@ -131,7 +131,17 @@ def test_social_post_publishing_pipeline(client, seed_data, db_session):
     assert res_approve.status_code == 200
     assert res_approve.json()["status"] == "APPROVED"
 
-    # 3. Admin triggers immediate publish
+    # 3. Publishing needs a connected account
+    blocked = client.post(f"/api/v1/social/posts/{post_id}/publish-now", headers={"Authorization": f"Bearer {admin_token}"})
+    assert blocked.status_code == 409 and "isn't connected" in blocked.json()["detail"]
+    auth = client.get(f"/api/v1/integrations/instagram/authorize?account_id={account.id}&return_to=http://localhost:5175",
+                      headers={"Authorization": f"Bearer {emp_token}"}).json()
+    # simulated round trip goes through the server's return endpoint and back to the app
+    ret = client.get(auth["authorization_url"], follow_redirects=False)
+    assert ret.status_code == 302
+    assert ret.headers["location"].startswith("http://localhost:5175/oauth/callback?result=connected&username=klarves_fashion")
+
+    # 4. Admin triggers immediate publish
     res_pub = client.post(
         f"/api/v1/social/posts/{post_id}/publish-now",
         headers={"Authorization": f"Bearer {admin_token}"}
@@ -140,3 +150,4 @@ def test_social_post_publishing_pipeline(client, seed_data, db_session):
     published_data = res_pub.json()
     assert published_data["status"] == "PUBLISHED"
     assert published_data["published_at"] is not None
+    assert published_data["instagram_media_id"].startswith("sim_")

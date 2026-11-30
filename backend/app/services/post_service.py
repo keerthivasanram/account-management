@@ -111,10 +111,67 @@ class PostService:
                 scheduled_at=p.scheduled_at, status=p.status, published_at=p.published_at,
                 review_note=p.error_message if p.status == "REJECTED" else None,
                 error_message=p.error_message if p.status == "FAILED" else None,
+                instagram_media_id=p.instagram_media_id, instagram_permalink=p.instagram_permalink,
                 created_at=p.created_at,
                 can_review=bool(viewer) and p.status == "PENDING_APPROVAL" and self.can_review(viewer, p),
             ))
         return out
+
+    # ------------------------------------------------------------------ publishing
+
+    async def publish_now(self, actor: Employee, post_id: uuid.UUID) -> ScheduledPost:
+        """Publishes an approved post to Instagram with the account's stored token.
+        Success -> PUBLISHED with the Instagram media id / permalink; Meta error -> FAILED with
+        the reason (the author is told). Simulated when the Meta app isn't set up."""
+        from app.integrations.meta.meta_client import MetaIntegrationClient
+        from app.repositories.connection_repo import ConnectionRepository
+        from app.security.crypto import decrypt_token
+        from app.services.meta_config_service import load_meta_config
+
+        post = self._get_visible(actor, post_id)
+        if post.status not in ("APPROVED", "FAILED"):
+            raise HTTPException(status_code=409, detail="Only approved (or failed) posts can be published.")
+        account = post.account
+        conn = ConnectionRepository(self.db).get_by_account_id(account.id)
+        if account.status != "connected" or not conn or not conn.encrypted_access_token:
+            raise HTTPException(status_code=409, detail=f"@{account.username} isn't connected to Instagram. Connect it first.")
+        ig_user_id = conn.provider_account_id or account.instagram_user_id
+        media_url = self.storage.signed_url(post.media_url, ttl=3600)
+        if not media_url or not media_url.startswith("https://"):
+            raise HTTPException(status_code=409, detail="The media file isn't reachable over https, so Instagram can't fetch it.")
+        is_video = post.media_type.upper() == "REELS" or post.media_url.lower().split("?")[0].endswith((".mp4", ".mov", ".m4v", ".webm"))
+
+        client = MetaIntegrationClient(load_meta_config(self.db))
+        audit = AuditRepository(self.db)
+        try:
+            result = await client.publish(decrypt_token(conn.encrypted_access_token), ig_user_id, post.media_type,
+                                          media_url, post.caption, is_video)
+        except ValueError as e:
+            post.status = "FAILED"
+            post.error_message = str(e)[:1000]
+            self.db.commit()
+            audit.log(action="post_publish_failed", entity_type="scheduled_post", entity_id=post.id, actor_id=actor.id,
+                      metadata={"account": account.username, "error": post.error_message})
+            NotificationRepository(self.db).create(
+                recipient_id=post.created_by, title="Post could not be published", link_url="/social/posts?tab=failed",
+                message=f"@{account.username}: {post.error_message}", type="ERROR")
+            self.db.refresh(post)
+            return post
+        post.status = "PUBLISHED"
+        post.published_at = datetime.now(timezone.utc)
+        post.error_message = None
+        post.instagram_media_id = result.get("media_id")
+        post.instagram_permalink = result.get("permalink")
+        self.db.commit()
+        audit.log(action="post_published", entity_type="scheduled_post", entity_id=post.id, actor_id=actor.id,
+                  metadata={"account": account.username, "media_id": post.instagram_media_id,
+                            "permalink": post.instagram_permalink, "simulated": result.get("simulated", False)})
+        NotificationRepository(self.db).create(
+            recipient_id=post.created_by, title="Post published", link_url="/social/posts?tab=published",
+            message=f"Your post on @{account.username} is live." + (f" {post.instagram_permalink}" if post.instagram_permalink else ""),
+            type="SUCCESS")
+        self.db.refresh(post)
+        return post
 
     def to_response(self, post: ScheduledPost, viewer: Optional[Employee] = None) -> ScheduledPostResponse:
         return self.to_responses([post], viewer)[0]

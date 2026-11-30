@@ -27,7 +27,17 @@ export const pulseTiles = (o) => {
 /** Waiting items: grey under 2 days, amber from 2, red from 5. */
 export const waitingTone = (days) => (days >= 5 ? 'bad' : days >= 2 ? 'warn' : 'ok');
 
+/** The Redirect URI to register in the Meta app for a public https address (or '' if not usable). */
+export const redirectUriFor = (base) => {
+  const b = (base || '').trim().replace(/\/+$/, '');
+  return /^https:\/\/[^/\s]+$/.test(b) ? `${b}/api/v1/integrations/instagram/return` : '';
+};
+
 const EVENT_TEXT = {
+  meta_app_configured: 'set up the Meta app',
+  meta_app_removed: 'removed the Meta app',
+  post_published: 'published a post',
+  post_publish_failed: 'had a post fail to publish',
   employee_profile_updated: 'changed an employee profile',
   employee_invited: 'invited someone',
   employee_invite_cancelled: 'cancelled an invitation',

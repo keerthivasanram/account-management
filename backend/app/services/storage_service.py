@@ -81,7 +81,7 @@ class StorageService:
         ref = REF_PREFIX + path
         return {"media_ref": ref, "kind": kind, "preview_url": self.signed_url(ref)}
 
-    def signed_url(self, media_ref: str) -> Optional[str]:
+    def signed_url(self, media_ref: str, ttl: int = None) -> Optional[str]:
         """Short-lived URL for a storage reference; external URLs are returned unchanged."""
         if not media_ref:
             return None
@@ -93,7 +93,7 @@ class StorageService:
         http = self._http()
         try:
             r = http.post(f"{self.base}/object/sign/{BUCKET}/{path}", headers=self._headers(),
-                          json={"expiresIn": SIGNED_TTL_SECONDS})
+                          json={"expiresIn": ttl or SIGNED_TTL_SECONDS})
             if r.status_code != 200:
                 return None
             signed = r.json().get("signedURL") or r.json().get("signedUrl")

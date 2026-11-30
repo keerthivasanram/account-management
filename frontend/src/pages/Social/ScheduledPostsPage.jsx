@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle, Check, Clock, ImagePlus, Instagram, Link2, MessageSquareWarning, Pencil, Plus, Send, Trash2, Undo2, X,
+  AlertTriangle, Check, Clock, ExternalLink, Rocket, ImagePlus, Instagram, Link2, MessageSquareWarning, Pencil, Plus, Send, Trash2, Undo2, X,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -207,7 +207,7 @@ const Composer = ({ initial, accounts, onClose, onSaved }) => {
 
 // ---------------------------------------------------------------- post card
 
-const PostCard = ({ post, actions, onEdit, onSubmit, onRemove, onApprove, onSendBack, busy }) => (
+const PostCard = ({ post, actions, onEdit, onSubmit, onRemove, onApprove, onSendBack, onPublish, busy }) => (
   <article className="bg-white border border-[#E6EAF0] rounded-xl shadow-soft overflow-hidden flex flex-col" aria-label={`Post for @${post.account_username}`}>
     <Media post={post} className="w-full aspect-[4/3]" />
     <div className="p-4 flex-1 flex flex-col gap-2">
@@ -226,13 +226,26 @@ const PostCard = ({ post, actions, onEdit, onSubmit, onRemove, onApprove, onSend
       {post.error_message && (
         <p className="text-xs p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700"><span className="font-medium">Couldn’t publish:</span> {post.error_message}</p>
       )}
+      {post.instagram_permalink && (
+        <a href={post.instagram_permalink} target="_blank" rel="noreferrer" className="text-xs text-brand-700 underline inline-flex items-center gap-1">
+          View on Instagram <ExternalLink className="w-3 h-3" aria-hidden="true" />
+        </a>
+      )}
+      {post.status === 'PUBLISHED' && post.instagram_media_id?.startsWith('sim_') && (
+        <p className="text-[11px] text-amber-800">Simulated: the Meta app isn’t set up, so nothing was posted to Instagram.</p>
+      )}
       <p className="text-[11px] text-slate-400 mt-auto">By {post.creator_name}</p>
-      {(actions.edit || actions.submit || actions.remove || actions.review) && (
+      {(actions.edit || actions.submit || actions.remove || actions.review || actions.publish) && (
         <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
           {actions.edit && <SecondaryButton size="sm" icon={Pencil} onClick={onEdit}>Edit</SecondaryButton>}
           {actions.submit && <PrimaryButton size="sm" icon={Send} onClick={onSubmit} disabled={busy}>Submit</PrimaryButton>}
           {actions.review && <PrimaryButton size="sm" icon={Check} onClick={onApprove} disabled={busy}>Approve</PrimaryButton>}
           {actions.review && <SecondaryButton size="sm" icon={Undo2} onClick={onSendBack} disabled={busy}>Send back</SecondaryButton>}
+          {actions.publish && (
+            <PrimaryButton size="sm" icon={Rocket} onClick={onPublish} disabled={busy}>
+              {busy ? 'Publishing...' : post.status === 'FAILED' ? 'Retry publish' : 'Publish now'}
+            </PrimaryButton>
+          )}
           {actions.remove && (
             <SecondaryButton size="sm" icon={Trash2} onClick={onRemove} disabled={busy} aria-label={post.status === 'PENDING_APPROVAL' ? 'Withdraw post' : 'Delete draft'}>
               {post.status === 'PENDING_APPROVAL' ? 'Withdraw' : 'Delete'}
@@ -294,6 +307,22 @@ export const ScheduledPostsPage = () => {
   const shown = posts.filter((p) => tabById(tab).statuses.includes(p.status));
 
   const setTab = (id) => setParams((prev) => { const n = new URLSearchParams(prev); n.set('tab', id); return n; }, { replace: true });
+
+  const publish = async (post) => {
+    setBusyId(post.id);
+    setFeedback(null);
+    try {
+      const { data } = await api.socialPosts.publishNow(post.id);
+      const ok = data.status === 'PUBLISHED';
+      setFeedback({ ok, text: ok ? `Published to @${data.account_username}.` : `Instagram didn’t publish it: ${data.error_message}` });
+      await load();
+      setTab(ok ? 'published' : 'failed');
+    } catch (err) {
+      setFeedback({ ok: false, text: errText(err, 'Publishing didn’t go through.') });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const act = async (post, fn, okText, nextTab) => {
     setBusyId(post.id);
@@ -376,6 +405,7 @@ export const ScheduledPostsPage = () => {
               onRemove={() => act(post, () => api.socialPosts.remove(post.id), post.status === 'PENDING_APPROVAL' ? 'Post withdrawn.' : 'Draft deleted.')}
               onApprove={() => act(post, () => api.socialPosts.review(post.id, { status: 'APPROVED' }), 'Approved. The author has been notified.')}
               onSendBack={() => { setRemarks(''); setSendBack(post); }}
+              onPublish={() => publish(post)}
             />
           ))}
         </div>

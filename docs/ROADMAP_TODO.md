@@ -59,9 +59,11 @@ Phases 1–5 of the employee workspace are built: navigation, Add / Import accou
 | # | Item | Owner | Status |
 |---|---|---|---|
 | D1 | **End-to-end test, one employee:** add an account → admin approves → approval arrives in Mail → create and schedule a post → admin approves → post shows on the dashboard. Run against a disposable test database, not production | Code | ☐ |
-| D2 | **Real Instagram publishing:** call Meta's content-publishing API (create media container → publish; poll status for Reels), mark FAILED with Meta's reason. Today "Publish now" only marks a post as published | Code | ☐ |
+| D2 | **Real Instagram publishing:** call Meta's content-publishing API (create media container → publish; poll status for Reels), mark FAILED with Meta's reason. Built 2026-11-30: "Publish now" / "Retry publish" for admins, Instagram link on published posts. **You:** set up the Meta app (Super Admin → Integrations) and do the first real test | Code ☑ · You ☐ | ◐ |
 | D3 | **Scheduled publishing job:** publish approved posts at their time (Vercel Cron or a worker hitting a protected endpoint), with retries and a FAILED state | Code | ☐ |
-| D4 | **Meta app review** for `instagram_content_publish` (and business verification) before D2/D3 can post to real accounts | You | ☐ |
+| D4 | **Meta app review** for `instagram_business_content_publish` (and business verification) before D2/D3 can post to accounts that aren't app testers. Testing with your own tester account works without it | You | ☐ |
+| D8 | **Instagram token refresh:** long-lived tokens last 60 days; refresh them automatically (graph.instagram.com/refresh_access_token) before expiry | Code | ☐ |
+| D9 | **Work-in-progress pages:** Documents, Departments, Clients & campaigns, Security, Month close, Attendance register are blurred for everyone (`src/components/WorkInProgress.jsx`, `WIP_PAGES`). Remove a page from the list when it's finished | Code | ◐ |
 | D5 | Set `SUPABASE_SERVICE_ROLE_KEY` on the production backend (Vercel) so media and screenshot uploads work there; local `.env` is done | You | ☐ |
 | D6 | **Company devices only, strongly:** today phones/tablets are refused by user agent (app + API, `BLOCK_MOBILE_DEVICES=true`); a "desktop site" browser can still pass. Enforce the existing `registered_devices` table (approve a laptop once, refuse unknown devices) or use your MDM/managed-browser policy | Code + You (IT) | ☐ |
 | D7 | Remove the test employees EMP-T001…T006 (`*@company.internal`) from the production database at launch; they power the development sign-in buttons until then | You / Code | ☐ |

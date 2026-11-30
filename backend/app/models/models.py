@@ -463,6 +463,8 @@ class ScheduledPost(Base):
     scheduled_at = Column(DateTime(timezone=True), nullable=False, index=True)
     status = Column(String(50), nullable=False, default="DRAFT")  # DRAFT, PENDING_APPROVAL, APPROVED, PUBLISHED, FAILED
     published_at = Column(DateTime(timezone=True), nullable=True)
+    instagram_media_id = Column(String(64), nullable=True)   # set when really published to Instagram
+    instagram_permalink = Column(Text, nullable=True)
     error_message = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

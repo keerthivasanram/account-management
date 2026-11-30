@@ -33,3 +33,14 @@ describe('control panel', () => {
     expect(eventLabel({ action: 'something_new' })).toBe('something new');
   });
 });
+
+import { redirectUriFor } from './superAdminModel';
+
+describe('redirectUriFor', () => {
+  it('builds the return address only for a bare https origin', () => {
+    expect(redirectUriFor('https://abc.ngrok-free.app/')).toBe('https://abc.ngrok-free.app/api/v1/integrations/instagram/return');
+    expect(redirectUriFor('http://abc.ngrok-free.app')).toBe('');
+    expect(redirectUriFor('https://abc.app/path')).toBe('');
+    expect(redirectUriFor('')).toBe('');
+  });
+});

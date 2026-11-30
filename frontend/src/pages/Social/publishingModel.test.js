@@ -22,11 +22,17 @@ describe('tabs', () => {
 
 describe('post actions', () => {
   it('author edits, submits and deletes drafts and sent-back posts', () => {
-    expect(postActionsFor(post(), me)).toEqual({ edit: true, submit: true, remove: true, review: false });
+    expect(postActionsFor(post(), me)).toEqual({ edit: true, submit: true, remove: true, review: false, publish: false });
     expect(postActionsFor(post({ status: 'REJECTED' }), me)).toMatchObject({ edit: true, submit: true });
   });
   it('author can only withdraw while awaiting approval', () => {
-    expect(postActionsFor(post({ status: 'PENDING_APPROVAL' }), me)).toEqual({ edit: false, submit: false, remove: true, review: false });
+    expect(postActionsFor(post({ status: 'PENDING_APPROVAL' }), me)).toEqual({ edit: false, submit: false, remove: true, review: false, publish: false });
+  });
+  it('admins publish approved posts now and retry failed ones', () => {
+    expect(postActionsFor(post({ status: 'APPROVED' }), me, true).publish).toBe(true);
+    expect(postActionsFor(post({ status: 'FAILED' }), me, true).publish).toBe(true);
+    expect(postActionsFor(post({ status: 'PUBLISHED' }), me, true).publish).toBe(false);
+    expect(postActionsFor(post({ status: 'APPROVED' }), me, false).publish).toBe(false);
   });
   it('nothing to do once scheduled or published', () => {
     for (const status of ['APPROVED', 'PUBLISHED', 'FAILED']) {
@@ -43,7 +49,7 @@ describe('post actions', () => {
     expect(postActionsFor(post({ status: 'PENDING_APPROVAL', created_by: 'x', can_review: false }), me, true).review).toBe(false);
   });
   it('non-authors get no edit controls', () => {
-    expect(postActionsFor(post({ created_by: 'x' }), me)).toEqual({ edit: false, submit: false, remove: false, review: false });
+    expect(postActionsFor(post({ created_by: 'x' }), me)).toEqual({ edit: false, submit: false, remove: false, review: false, publish: false });
   });
 });
 

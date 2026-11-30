@@ -10,6 +10,7 @@ import SecurityShield from '../components/SecurityShield';
 import useDisclosure from '../hooks/useDisclosure';
 import { useApplyTheme } from '../hooks/useTheme';
 import { BLOCKED_PATH, isMobileDevice } from '../utils/device';
+import { WorkInProgress, wipTitleFor } from '../components/WorkInProgress';
 import { layoutVariantFor, teamNavFor, isNavLinkActive } from './navConfig';
 
 const TITLES = [
@@ -118,7 +119,9 @@ export const AppLayout = () => {
     <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-7 min-w-0">
       <div className="max-w-[1400px] mx-auto">
         <div key={location.pathname} className="k-page">
-          <Outlet />
+          {wipTitleFor(location.pathname)
+            ? <WorkInProgress title={wipTitleFor(location.pathname)}><Outlet /></WorkInProgress>
+            : <Outlet />}
         </div>
       </div>
     </main>

@@ -12,17 +12,18 @@ from app.repositories.audit_repo import AuditRepository
 from app.models.models import Employee, InstagramAccount, AccountConnection, OAuthState
 from app.schemas.connection import ConnectionStatus
 from app.core.permissions import is_admin
+from app.services.meta_config_service import load_meta_config
 
 class MetaIntegrationService:
     def __init__(self, db: Session):
         self.db = db
-        self.client = MetaIntegrationClient()
+        self.client = MetaIntegrationClient(load_meta_config(db))
         self.account_repo = AccountRepository(db)
         self.connection_repo = ConnectionRepository(db)
         self.verification_repo = VerificationRepository(db)
         self.audit_repo = AuditRepository(db)
 
-    def get_authorization_url(self, account_id: uuid.UUID, employee: Employee) -> Dict[str, str]:
+    def get_authorization_url(self, account_id: uuid.UUID, employee: Employee, return_to: Optional[str] = None) -> Dict[str, str]:
         """
         Generates official Meta Instagram OAuth authorization URL with a short-lived,
         single-use signed state parameter recorded in the database.
@@ -41,7 +42,7 @@ class MetaIntegrationService:
             )
 
         # Generate signed state token
-        state_token = self.client.generate_state_token(str(account_id), str(employee.id))
+        state_token = self.client.generate_state_token(str(account_id), str(employee.id), return_to)
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(minutes=15)
 
@@ -285,6 +286,7 @@ class MetaIntegrationService:
         return {
             "success": True,
             "message": "Instagram Professional account connected successfully.",
+            "return_to": payload.get("return_to"),
             "account_id": account_id,
             "username": account.username,
             "connection_status": ConnectionStatus.CONNECTED.value,

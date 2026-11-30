@@ -39,6 +39,8 @@ export const postActionsFor = (post, me, reviewer = false) => {
     submit: mine && editable,
     remove: mine && (editable || post.status === 'PENDING_APPROVAL'),
     review: !mine && post.status === 'PENDING_APPROVAL' && (post.can_review ?? reviewer),
+    // admins push an approved post to Instagram now, or retry a failed one
+    publish: Boolean(reviewer) && (post.status === 'APPROVED' || post.status === 'FAILED'),
   };
 };
 
