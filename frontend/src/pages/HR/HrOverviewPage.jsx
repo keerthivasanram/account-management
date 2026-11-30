@@ -15,6 +15,7 @@ import Modal from '../../components/Modal';
 import FormField from '../../components/ui/FormField';
 import { Panel } from '../Dashboard/OverviewPanels';
 import { attendanceBar, plural, shortDate } from './hrModel';
+import CountUp from '../../components/motion/CountUp';
 
 const Skeleton = ({ className = '' }) => <div className={`animate-pulse rounded-md bg-slate-100 ${className}`} aria-hidden="true" />;
 const linkClass = 'text-xs font-medium text-brand-700 hover:underline shrink-0';
@@ -27,13 +28,13 @@ const Stat = ({ icon: Icon, label, value, note, tone = 'neutral', to }) => {
       </span>
       <span className="min-w-0">
         <span className="block text-[13px] text-slate-500">{label}</span>
-        <span className="block text-2xl font-semibold tabular-nums text-slate-900">{value}</span>
+        <span className="block text-2xl font-semibold tabular-nums text-slate-900"><CountUp value={value} /></span>
         {note && <span className="block text-[11px] text-slate-500 truncate">{note}</span>}
       </span>
     </>
   );
   const cls = 'bg-white border border-[#E6EAF0] rounded-xl shadow-soft p-4 flex items-center gap-3.5';
-  return to ? <Link to={to} className={`${cls} hover:border-brand-200`}>{body}</Link> : <div className={cls}>{body}</div>;
+  return to ? <Link to={to} className={`${cls} k-lift hover:border-brand-200 hover:shadow-lift`}>{body}</Link> : <div className={cls}>{body}</div>;
 };
 
 // ---------------------------------------------------------------- today by department
@@ -235,7 +236,7 @@ export const HrOverviewPage = () => {
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4" aria-busy="true">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="k-stagger grid grid-cols-2 lg:grid-cols-5 gap-4">
             <Stat icon={Users} label="Active people" value={d.headcount.active} note={`${plural(d.headcount.team_leads, 'team lead')}`} to="/admin/employees" />
             <Stat icon={UserCheck} label="In today" value={d.today.present} note={`${d.today.on_shift} on shift now`} />
             <Stat icon={Plane} label="On leave" value={d.today.on_leave} />

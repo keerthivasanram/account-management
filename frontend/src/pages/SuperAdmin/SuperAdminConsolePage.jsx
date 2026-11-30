@@ -16,6 +16,8 @@ import {
   LifeBuoy, FileSpreadsheet, Clock, ChevronRight, UserCheck,
 } from 'lucide-react';
 import { eventLabel, pulseTiles, waitingTone } from './superAdminModel';
+import Chevron3D from '../../components/three/Chevron3D';
+import CountUp from '../../components/motion/CountUp';
 
 const TABS = [
   ['overview', 'Overview'],
@@ -43,14 +45,14 @@ const TILE_ICON = { people: UserCheck, accounts: Instagram, publishing: Share2, 
 const PulseTile = ({ tile }) => {
   const Icon = TILE_ICON[tile.id] || Users;
   return (
-    <Link to={tile.to} className="group bg-white border border-[#E6EAF0] rounded-xl shadow-soft p-4 flex flex-col gap-2 hover:border-brand-200 hover:shadow-lift transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+    <Link to={tile.to} className="group k-lift bg-white border border-[#E6EAF0] rounded-xl shadow-soft p-4 flex flex-col gap-2 hover:border-brand-200 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
       <span className="flex items-center justify-between">
         <span className="text-[13px] text-slate-500">{tile.label}</span>
         <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${tile.tone === 'warn' ? 'bg-amber-50 text-amber-700' : tile.tone === 'bad' ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700'}`}>
           <Icon className="w-4 h-4" aria-hidden="true" />
         </span>
       </span>
-      <span className="text-2xl font-semibold tabular-nums text-slate-900">{tile.value}</span>
+      <span className="text-2xl font-semibold tabular-nums text-slate-900"><CountUp value={tile.value} /></span>
       <span className={`text-xs ${tile.tone === 'bad' ? 'text-rose-700' : tile.tone === 'warn' ? 'text-amber-800' : 'text-slate-500'}`}>{tile.note}</span>
     </Link>
   );
@@ -83,7 +85,7 @@ const OverviewTab = ({ flash }) => {
     <div className="space-y-6">
       <section aria-label="Company pulse">
         <h2 className="text-sm font-semibold text-slate-900 mb-3">Company pulse</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+        <div className="k-stagger grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
           {tiles.map((t) => <PulseTile key={t.id} tile={t} />)}
         </div>
       </section>
@@ -484,7 +486,12 @@ export const SuperAdminConsolePage = () => {
         title="Super Admin Control Center"
         description="Who holds power, how the company is configured, and whether the platform is healthy."
         breadcrumbs={[{ label: 'Overview', to: '/dashboard' }, { label: 'Super Admin' }]}
-        actions={<span className="inline-flex items-center gap-1.5 text-xs text-brand-700 bg-brand-50 border border-brand-200 rounded-full px-3 py-1"><ShieldCheck className="w-3.5 h-3.5" /> Every action here is audit-logged</span>}
+        actions={
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-xs text-brand-700 bg-brand-50 border border-brand-200 rounded-full px-3 py-1"><ShieldCheck className="w-3.5 h-3.5" /> Every action here is audit-logged</span>
+            <Chevron3D variant="mark" className="hidden md:block w-20 h-16 shrink-0" />
+          </div>
+        }
       />
       {feedback && (
         <div className={`p-3.5 rounded-lg border text-xs flex items-center justify-between gap-3 ${feedback.ok ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#15803D]' : 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'}`}>

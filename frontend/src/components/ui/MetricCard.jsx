@@ -1,4 +1,5 @@
 import React from 'react';
+import CountUp from '../motion/CountUp';
 
 // Icon tile tints. Decorative only: the label and value always carry the meaning.
 const TONES = {
@@ -43,7 +44,7 @@ export const MetricCard = ({
       </div>
 
       <span className="mt-1.5 text-[28px] leading-none font-semibold text-slate-900 tracking-tight tabular-nums">
-        {value}
+        <CountUp value={value} />
       </span>
 
       {trend && (

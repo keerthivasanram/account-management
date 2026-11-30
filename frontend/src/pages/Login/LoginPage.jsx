@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { supabaseAuth } from '../../services/supabase';
 import logoMark from '../../logo-mark.png';
 import chevronArt from '../../assets/login-chevrons.jpg';
+import Chevron3D from '../../components/three/Chevron3D';
 
 // Development-only shortcuts, compiled out of production builds unless explicitly enabled.
 const DEV_LOGIN_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_LOGIN === 'true';
@@ -108,13 +109,13 @@ export const LoginPage = () => {
     <div className="min-h-screen grid lg:grid-cols-[52%_48%] bg-[#FCF6F1]">
       {/* Sign-in column */}
       <main className="relative flex flex-col min-h-screen px-6 sm:px-12 lg:px-[84px] py-10 lg:py-14">
-        <div className="flex items-center gap-3">
+        <div className="k-rise flex items-center gap-3">
           <img src={logoMark} alt="" className="h-11 w-11 object-contain" />
           <span className="text-[26px] font-semibold tracking-tight text-[#0B1F1B]">KLARVES Corporate</span>
         </div>
 
         <div className="flex-1 flex flex-col justify-center py-12">
-          <h1 className="text-[44px] sm:text-[64px] leading-[1.05] font-bold tracking-tight text-[#0B1F1B]">
+          <h1 className="k-rise k-rise-1 text-[44px] sm:text-[64px] leading-[1.05] font-bold tracking-tight text-[#0B1F1B]">
             Employee portal
           </h1>
 
@@ -138,7 +139,7 @@ export const LoginPage = () => {
             </div>
           ) : (
             <>
-              <p className="mt-5 text-lg sm:text-[22px] text-slate-600">
+              <p className="k-rise k-rise-2 mt-5 text-lg sm:text-[22px] text-slate-600">
                 Sign in with your approved Google account or work email.
               </p>
 
@@ -164,7 +165,7 @@ export const LoginPage = () => {
                   Sign-in isn&apos;t configured yet. Please contact your administrator.
                 </p>
               ) : mode === 'choose' || mobile ? (
-                <div className="mt-10 space-y-3.5">
+                <div className="k-rise k-rise-3 mt-10 space-y-3.5">
                   <button type="button" onClick={handleGoogle} disabled={busy} className={optionButton}>
                     <GoogleIcon />
                     Continue with Google
@@ -249,8 +250,10 @@ export const LoginPage = () => {
       </main>
 
       {/* Brand artwork */}
-      <div className="relative hidden lg:block bg-[#062F34] overflow-hidden" aria-hidden="true">
-        <img src={chevronArt} alt="" className="absolute inset-0 w-full h-full object-cover object-center" />
+      <div className="relative hidden lg:block overflow-hidden bg-[radial-gradient(ellipse_at_30%_40%,#0b4a4d_0%,#062F34_55%,#041f23_100%)]" aria-hidden="true">
+        {/* Live 3D version of the locked chevron artwork; the still image shows until it's ready or if 3D isn't available */}
+        <Chevron3D variant="hero" className="absolute inset-0"
+          fallback={<img src={chevronArt} alt="" className="w-full h-full object-cover object-center" />} />
       </div>
     </div>
   );

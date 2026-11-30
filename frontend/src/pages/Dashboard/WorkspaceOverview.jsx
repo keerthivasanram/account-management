@@ -13,6 +13,7 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import { Panel, PanelError } from './OverviewPanels';
 import { shiftView } from './dashboardModel';
 import { attentionItems, capacityLine, todaysWork, upcomingPosts, workspaceSummary } from './workspaceModel';
+import CountUp from '../../components/motion/CountUp';
 import { statusLabel } from '../Tasks/tasksModel';
 import { STATUS_TEXT, formatSchedule, isVideo } from '../Social/publishingModel';
 import GiveKudos from '../../components/community/GiveKudos';
@@ -31,7 +32,7 @@ const SummaryCard = ({ icon: Icon, label, value, to, tone = 'neutral', loading, 
   return (
   <Tag
     {...target}
-    className="group bg-white border border-[#E6EAF0] rounded-xl shadow-soft p-4 flex items-center gap-4 hover:border-brand-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+    className="group k-lift bg-white border border-[#E6EAF0] rounded-xl shadow-soft p-4 flex items-center gap-4 hover:border-brand-200 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
   >
     <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tone === 'warn' ? 'bg-amber-50 text-amber-700' : 'bg-brand-50 text-brand-700'}`}>
       <Icon className="w-5 h-5" aria-hidden="true" />
@@ -40,7 +41,7 @@ const SummaryCard = ({ icon: Icon, label, value, to, tone = 'neutral', loading, 
       <span className="block text-[13px] text-slate-500">{label}</span>
       {loading
         ? <Skeleton className="h-7 w-10 mt-1" />
-        : <span className={`block text-2xl font-semibold tabular-nums ${tone === 'warn' ? 'text-amber-800' : 'text-slate-900'}`}>{value}</span>}
+        : <span className={`block text-2xl font-semibold tabular-nums ${tone === 'warn' ? 'text-amber-800' : 'text-slate-900'}`}><CountUp value={value} /></span>}
       {note && !loading && <span className="block text-[11px] text-rose-700">{note}</span>}
     </span>
     <ChevronRight className="w-4 h-4 text-slate-300 ml-auto group-hover:text-slate-500" aria-hidden="true" />
@@ -400,7 +401,7 @@ export const WorkspaceOverview = ({ teamPanel = null }) => {
         <PrimaryButton icon={ListChecks} onClick={() => navigate('/accounts')}>My accounts</PrimaryButton>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="k-stagger grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <SummaryCard icon={Layers} label="Assigned accounts" value={summary.assigned} to="/accounts" loading={!accounts.data && !accounts.error} />
         <SummaryCard icon={CalendarCheck} label="Tasks due today" value={summary.tasksDueToday} to="/tasks" loading={!tasks.data && !tasks.error}
           note={summary.overdue ? `${summary.overdue} overdue` : null} />
@@ -409,7 +410,7 @@ export const WorkspaceOverview = ({ teamPanel = null }) => {
           tone={summary.needsAttention ? 'warn' : 'neutral'} loading={(!accounts.data && !accounts.error) || (!posts.data && !posts.error)} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="k-rise k-rise-2 grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6 min-w-0">
           <TodaysWork tasks={tasks} />
           <UpcomingPosts posts={posts} />
