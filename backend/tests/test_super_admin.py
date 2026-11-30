@@ -95,3 +95,32 @@ def test_admin_can_search_audit_but_not_change_settings(client, org):
     h = login(client, "admin@company.internal")
     assert client.get("/api/v1/super-admin/audit", headers=h).status_code == 200
     assert client.get("/api/v1/super-admin/settings", headers=h).status_code == 403
+
+
+# ----------------------------------------------------------------- control panel additions
+
+def test_overview_pulse_waiting_and_power_holders(client, org, db_session):
+    import uuid as _uuid
+    from app.models.models import Employee, LeaveRequest
+    from datetime import date as _date, timedelta as _td
+    db_session.add(Employee(id=_uuid.uuid4(), auth_user_id=_uuid.uuid4(), employee_code="EMP-9300", full_name="Senior HR Person",
+                            email="shr@company.internal", role="hr_senior", is_active=True, status="ACTIVE"))
+    db_session.add(LeaveRequest(id=_uuid.uuid4(), employee_id=org["employee"].id, leave_type="SICK", status="PENDING",
+                                start_date=_date.today() + _td(days=3), end_date=_date.today() + _td(days=3), reason="Checkup"))
+    db_session.commit()
+    from tests.test_rbac_lifecycle import login as _login
+    ov = client.get("/api/v1/super-admin/overview", headers=_login(client, "founder@company.internal")).json()
+    assert "Senior HR Person" in [a["full_name"] for a in ov["admins"]]
+    assert set(ov["pulse"]) == {"people", "accounts", "publishing", "support", "payroll"}
+    assert ov["pulse"]["people"]["active"] >= 4
+    leave = next(w for w in ov["waiting"] if w["kind"] == "leave")
+    assert leave["count"] == 1 and leave["link"] == "/hr"
+
+
+def test_settings_are_grouped_with_labels(client, org):
+    from tests.test_rbac_lifecycle import login as _login
+    items = client.get("/api/v1/super-admin/settings", headers=_login(client, "founder@company.internal")).json()
+    sections = [i["section"] for i in items]
+    assert sections[0] == "Company" and "Attendance" in sections and "Security" in sections
+    shift = next(i for i in items if i["key"] == "shift_hours")
+    assert shift["label"] == "Full day" and shift["unit"] == "hours"

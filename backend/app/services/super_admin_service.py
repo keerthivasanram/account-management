@@ -19,9 +19,16 @@ from app.services.org_settings_service import OrgSettingsService
 
 # Actions that change who can do what - surfaced on the super admin timeline
 PRIVILEGED_ACTIONS = (
-    "employee_profile_updated", "employee_invited", "employee_offboarded", "employee_reactivated",
-    "employee_sessions_revoked", "employees_imported", "employees_exported", "org_settings_updated",
-    "super_admin_bootstrapped", "all_sessions_revoked",
+    # people & access
+    "employee_profile_updated", "employee_invited", "employee_invite_cancelled", "employee_offboarded",
+    "employee_reactivated", "employee_sessions_revoked", "employees_imported", "employees_exported",
+    "people_change_approved", "people_change_rejected",
+    # company policy & break-glass
+    "org_settings_updated", "super_admin_bootstrapped", "all_sessions_revoked", "notice_sent",
+    # payroll & attendance policy
+    "payroll_month_locked", "payroll_month_reopened", "payroll_exported", "holiday_added", "holiday_removed",
+    # Instagram account control
+    "account_approved", "account_rejected", "account_assigned", "instagram_disconnected",
 )
 
 
@@ -61,7 +68,8 @@ class SuperAdminService:
         week_ago = datetime.now(timezone.utc) - timedelta(days=7)
         role_counts = dict(db.query(Employee.role, func.count(Employee.id))
                            .filter(Employee.is_active == True).group_by(Employee.role).all())  # noqa: E712
-        admins = (db.query(Employee).filter(Employee.role.in_(["super_admin", "admin"]))
+        # Everyone who can change who-can-do-what: super admins, admins and Senior HR
+        admins = (db.query(Employee).filter(Employee.role.in_(["super_admin", "admin", "hr_senior"]))
                   .order_by(Employee.role.desc(), Employee.full_name).all())
         events = (db.query(AuditLog).options(joinedload(AuditLog.actor))
                   .filter(AuditLog.action.in_(PRIVILEGED_ACTIONS))
@@ -81,7 +89,103 @@ class SuperAdminService:
             },
             "warnings": self.config_warnings(),
             "privileged_events": [self._audit_row(e) for e in events],
+            "pulse": self.pulse(),
+            "waiting": self.waiting(),
         }
+
+    # ------------------------------------------------------------------ company pulse
+
+    def pulse(self) -> dict:
+        """One number per area of the company, for the control panel."""
+        from datetime import date
+        from app.models.models import (
+            AttendanceRecord, LeaveRequest, PayrollPeriod, ScheduledPost, SupportTicket,
+        )
+        db = self.db
+        today = date.today()
+        last_month = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+
+        def count(q):
+            return q.scalar() or 0
+
+        acc = dict(db.query(InstagramAccount.status, func.count(InstagramAccount.id)).group_by(InstagramAccount.status).all())
+        posts = dict(db.query(ScheduledPost.status, func.count(ScheduledPost.id)).group_by(ScheduledPost.status).all())
+        active = db.query(Employee).filter(Employee.is_active == True, Employee.status != "OFFBOARDED")  # noqa: E712
+        closed = db.query(PayrollPeriod).filter(PayrollPeriod.month == last_month).first()
+        return {
+            "people": {
+                "active": active.filter(Employee.status != "INVITED").count(),
+                "invited": active.filter(Employee.status == "INVITED").count(),
+                "in_today": count(db.query(func.count(AttendanceRecord.id)).filter(AttendanceRecord.date == today)),
+                "on_leave_today": count(db.query(func.count(LeaveRequest.id)).filter(
+                    LeaveRequest.status == "APPROVED", LeaveRequest.start_date <= today, LeaveRequest.end_date >= today)),
+            },
+            "accounts": {
+                "total": sum(acc.values()),
+                "connected": acc.get("connected", 0),
+                "pending": acc.get("pending_connection", 0) + acc.get("pending_approval", 0),
+                "approved": acc.get("approved", 0),
+                "rejected": acc.get("rejected", 0),
+            },
+            "publishing": {
+                "scheduled": posts.get("APPROVED", 0),
+                "awaiting_approval": posts.get("PENDING_APPROVAL", 0),
+                "published": posts.get("PUBLISHED", 0),
+                "failed": posts.get("FAILED", 0),
+            },
+            "support": {
+                "open": count(db.query(func.count(SupportTicket.id)).filter(SupportTicket.status.in_(("OPEN", "IN_PROGRESS")))),
+            },
+            "payroll": {
+                "last_month": last_month,
+                "last_month_status": closed.status if closed else "OPEN",
+            },
+        }
+
+    def waiting(self) -> list:
+        """Everything waiting on someone, company-wide, oldest first (with who it waits on)."""
+        from app.models.models import (
+            AccountVerification, AttendanceCorrection, LeaveRequest, PeopleChangeRequest, ScheduledPost, SupportTicket,
+        )
+        db = self.db
+        now = datetime.now(timezone.utc)
+
+        def age(dt):
+            if dt is None:
+                return 0
+            dt = dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+            return max(0, (now - dt).days)
+
+        def oldest(q, col):
+            row = q.order_by(col.asc()).first()
+            return row
+
+        items = []
+
+        def add(kind, label, owner, link, q, col):
+            n = q.count()
+            if n:
+                first = oldest(q, col)
+                items.append({"kind": kind, "label": label, "count": n, "owner": owner, "link": link,
+                              "oldest_days": age(getattr(first, col.key, None))})
+
+        add("accounts", "Instagram account requests", "Team leads / admins", "/admin/accounts?filter=pending",
+            db.query(InstagramAccount).join(AccountVerification, AccountVerification.instagram_account_id == InstagramAccount.id)
+            .filter(AccountVerification.approval_status == "pending", InstagramAccount.status.notin_(("approved", "rejected"))),
+            InstagramAccount.created_at)
+        add("posts", "Posts awaiting approval", "Team leads / admins", "/social/posts?tab=awaiting",
+            db.query(ScheduledPost).filter(ScheduledPost.status == "PENDING_APPROVAL"), ScheduledPost.created_at)
+        add("leave", "Leave requests", "Team leads / HR", "/hr",
+            db.query(LeaveRequest).filter(LeaveRequest.status == "PENDING"), LeaveRequest.created_at)
+        add("corrections", "Attendance corrections", "Team leads / Senior HR", "/attendance/register?tab=corrections",
+            db.query(AttendanceCorrection).filter(AttendanceCorrection.status == "PENDING"), AttendanceCorrection.created_at)
+        add("people_changes", "Role / team change requests", "Senior HR", "/hr",
+            db.query(PeopleChangeRequest).filter(PeopleChangeRequest.status == "PENDING"), PeopleChangeRequest.created_at)
+        add("tickets", "Open support tickets", "Admins", "/help?scope=all",
+            db.query(SupportTicket).filter(SupportTicket.status.in_(("OPEN", "IN_PROGRESS"))), SupportTicket.created_at)
+        add("invites", "Invitations not used yet", "HR", "/admin/employees?status=INVITED",
+            db.query(Employee).filter(Employee.status == "INVITED", Employee.is_active == True), Employee.created_at)  # noqa: E712
+        return sorted(items, key=lambda i: -i["oldest_days"])
 
     # ------------------------------------------------------------------ health
 

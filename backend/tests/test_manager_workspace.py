@@ -9,6 +9,11 @@ from app.models.models import Employee, Notification, Project, Task
 from tests.test_rbac_lifecycle import login, give_account, org  # noqa: F401  (fixture re-export)
 
 
+def in_next_year(month, day):
+    """A fixed date next year, so leave-balance tests never straddle a year boundary."""
+    return date(date.today().year + 1, month, day).isoformat()
+
+
 def future(days):
     return (date.today() + timedelta(days=days)).isoformat()
 
@@ -31,17 +36,17 @@ def outsider(db_session, org):
 def test_leave_request_routes_to_manager_and_respects_balance(client, org, db_session):
     emp = login(client, "employee1@company.internal")
     r = client.post("/api/v1/attendance/leaves", json={
-        "leave_type": "CASUAL", "start_date": future(10), "end_date": future(12), "reason": "Family function"}, headers=emp)
+        "leave_type": "CASUAL", "start_date": in_next_year(3, 2), "end_date": in_next_year(3, 4), "reason": "Family function"}, headers=emp)
     assert r.status_code == 201, r.text
     notes = db_session.query(Notification).filter_by(recipient_id=org["manager"].id, type="LEAVE_REQUESTED").all()
     assert len(notes) == 1
 
-    bal = {b["leave_type"]: b for b in client.get("/api/v1/attendance/leave-balance", headers=emp).json()["balances"]}
+    bal = {b["leave_type"]: b for b in client.get(f"/api/v1/attendance/leave-balance?year={date.today().year + 1}", headers=emp).json()["balances"]}
     assert bal["CASUAL"]["pending"] == 3 and bal["CASUAL"]["remaining"] == bal["CASUAL"]["allowance"]
 
     # default CASUAL allowance is 8: 3 pending + 6 more would exceed it
     over = client.post("/api/v1/attendance/leaves", json={
-        "leave_type": "CASUAL", "start_date": future(30), "end_date": future(35), "reason": "Trip"}, headers=emp)
+        "leave_type": "CASUAL", "start_date": in_next_year(4, 1), "end_date": in_next_year(4, 6), "reason": "Trip"}, headers=emp)
     assert over.status_code == 400 and "Insufficient" in over.json()["detail"]
 
 

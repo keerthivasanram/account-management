@@ -152,6 +152,31 @@ VALIDATORS: Dict[str, Callable[[Any], Any]] = {
 }
 
 
+# How the Company policy screen groups and names each setting: key -> (section, label, unit)
+PRESENTATION: Dict[str, tuple] = {
+    "company_name": ("Company", "Company name", None),
+    "account_target_min": ("Instagram accounts", "Minimum accounts per person", "accounts"),
+    "account_target_max": ("Instagram accounts", "Maximum accounts per person", "accounts"),
+    "token_expiry_warning_days": ("Instagram accounts", "Warn before Instagram access expires", "days"),
+    "shift_hours": ("Attendance", "Full day", "hours"),
+    "half_day_hours": ("Attendance", "Half day", "hours"),
+    "shift_start_time": ("Attendance", "Office start time", "HH:MM"),
+    "late_grace_minutes": ("Attendance", "Grace before a late mark", "minutes"),
+    "absent_without_roster": ("Attendance", "Count unplanned no-shows as absent", None),
+    "correction_window_days": ("Attendance", "Corrections allowed for the last", "days"),
+    "utc_offset_minutes": ("Attendance", "Company time zone (minutes from UTC)", "minutes"),
+    "leave_allowance_days": ("Leave", "Yearly leave allowance", "days"),
+    "junior_hr_leave_limit_days": ("Leave", "Longest leave Junior HR may approve", "days"),
+    "require_mfa": ("Security", "Require multi-factor sign-in", None),
+    "session_ttl_minutes": ("Security", "Sign-in session length", "minutes"),
+    "alert_reassignments_per_hour": ("Security", "Alert after account reassignments per hour", "per hour"),
+    "alert_copies_per_10_minutes": ("Security", "Alert after protected copies per 10 minutes", "per 10 min"),
+    "community_features": ("Community", "Kudos and work anniversaries", None),
+    "content_ideas": ("Community", "Content ideas (one per line)", None),
+}
+SECTION_ORDER = ["Company", "Instagram accounts", "Attendance", "Leave", "Security", "Community"]
+
+
 class OrgSettingsService:
     def __init__(self, db: Session):
         self.db = db
@@ -166,7 +191,13 @@ class OrgSettingsService:
 
     def describe(self) -> list:
         values = self.all()
-        return [{"key": k, "value": values[k], "default": DEFAULTS[k], "description": DESCRIPTIONS[k]} for k in DEFAULTS]
+        out = []
+        for k in DEFAULTS:
+            section, label, unit = PRESENTATION.get(k, ("Other", k.replace("_", " ").capitalize(), None))
+            out.append({"key": k, "value": values[k], "default": DEFAULTS[k], "description": DESCRIPTIONS[k],
+                        "section": section, "label": label, "unit": unit})
+        order = {name: i for i, name in enumerate(SECTION_ORDER)}
+        return sorted(out, key=lambda x: order.get(x["section"], 99))
 
     def update(self, changes: Dict[str, Any], actor) -> Dict[str, Any]:
         unknown = set(changes) - set(DEFAULTS)

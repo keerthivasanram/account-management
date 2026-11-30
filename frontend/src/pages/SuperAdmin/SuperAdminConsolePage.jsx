@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import PageHeader from '../../components/ui/PageHeader';
@@ -11,7 +11,11 @@ import ConfirmationDialog from '../../components/ui/ConfirmationDialog';
 import ErrorState from '../../components/ui/ErrorState';
 import LoadingState from '../../components/ui/LoadingState';
 import FormField from '../../components/ui/FormField';
-import { Crown, ShieldCheck, AlertTriangle, Info, Database, Siren, Users, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Crown, ShieldCheck, AlertTriangle, Info, Database, Siren, Users, CheckCircle2, XCircle, Instagram, Share2,
+  LifeBuoy, FileSpreadsheet, Clock, ChevronRight, UserCheck,
+} from 'lucide-react';
+import { eventLabel, pulseTiles, waitingTone } from './superAdminModel';
 
 const TABS = [
   ['overview', 'Overview'],
@@ -34,12 +38,30 @@ const Panel = ({ title, children, action }) => (
 );
 
 /* ------------------------------------------------------------------ Overview */
+const TILE_ICON = { people: UserCheck, accounts: Instagram, publishing: Share2, hr: Clock, support: LifeBuoy, security: ShieldCheck, payroll: FileSpreadsheet };
+
+const PulseTile = ({ tile }) => {
+  const Icon = TILE_ICON[tile.id] || Users;
+  return (
+    <Link to={tile.to} className="group bg-white border border-[#E6EAF0] rounded-xl shadow-soft p-4 flex flex-col gap-2 hover:border-brand-200 hover:shadow-lift transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+      <span className="flex items-center justify-between">
+        <span className="text-[13px] text-slate-500">{tile.label}</span>
+        <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${tile.tone === 'warn' ? 'bg-amber-50 text-amber-700' : tile.tone === 'bad' ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700'}`}>
+          <Icon className="w-4 h-4" aria-hidden="true" />
+        </span>
+      </span>
+      <span className="text-2xl font-semibold tabular-nums text-slate-900">{tile.value}</span>
+      <span className={`text-xs ${tile.tone === 'bad' ? 'text-rose-700' : tile.tone === 'warn' ? 'text-amber-800' : 'text-slate-500'}`}>{tile.note}</span>
+    </Link>
+  );
+};
+
 const OverviewTab = ({ flash }) => {
   const [data, setData] = useState(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => { api.superAdmin.getOverview().then((r) => setData(r.data)).catch((e) => flash(false, errText(e, 'Failed to load.'))); }, []);
-  if (!data) return <LoadingState message="Loading governance overview..." />;
+  if (!data) return <LoadingState message="Loading the control panel..." />;
 
   const revokeAll = async () => {
     setBusy(true);
@@ -54,11 +76,57 @@ const OverviewTab = ({ flash }) => {
     }
   };
 
+  const tiles = pulseTiles(data);
+  const totalWaiting = data.waiting.reduce((n, w) => n + w.count, 0);
+
   return (
     <div className="space-y-6">
-      <div className="stat-group grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {data.roles.map((r) => <MetricCard key={r.role} label={r.label + 's'} value={r.count} icon={r.role === 'super_admin' ? Crown : Users} />)}
+      <section aria-label="Company pulse">
+        <h2 className="text-sm font-semibold text-slate-900 mb-3">Company pulse</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+          {tiles.map((t) => <PulseTile key={t.id} tile={t} />)}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+        <div className="xl:col-span-2">
+          <Panel title={`Waiting across the company${totalWaiting ? ` (${totalWaiting})` : ''}`} action={<span className="text-[11px] text-[#64748B]">oldest first</span>}>
+            {data.waiting.length === 0 ? (
+              <p className="text-sm text-[#15803D] flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Nothing is waiting on anyone.</p>
+            ) : (
+              <ul className="divide-y divide-[#F1F5F9]">
+                {data.waiting.map((w) => {
+                  const tone = waitingTone(w.oldest_days);
+                  return (
+                    <li key={w.kind}>
+                      <Link to={w.link} className="py-3 flex items-center gap-3 rounded-lg hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                        <span className={`min-w-[2.25rem] h-9 px-2 rounded-lg text-sm font-semibold tabular-nums flex items-center justify-center ${tone === 'bad' ? 'bg-rose-50 text-rose-700' : tone === 'warn' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{w.count}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-slate-900">{w.label}</span>
+                          <span className="block text-xs text-slate-500">Waiting on {w.owner} · oldest {w.oldest_days === 0 ? 'today' : `${w.oldest_days} day${w.oldest_days === 1 ? '' : 's'}`}</span>
+                        </span>
+                        <ChevronRight className="w-4 h-4 text-slate-300" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        </div>
+        <Panel title="Who holds which role">
+          <ul className="space-y-1.5">
+            {data.roles.map((r) => (
+              <li key={r.role} className="flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2 text-slate-700">{r.role === 'super_admin' ? <Crown className="w-4 h-4 text-amber-600" aria-hidden="true" /> : <Users className="w-4 h-4 text-slate-400" aria-hidden="true" />}{r.label}</span>
+                <span className="font-semibold tabular-nums text-slate-900">{r.count}</span>
+              </li>
+            ))}
+          </ul>
+          <Link to="/super-admin?tab=admins" className="mt-3 inline-block text-xs font-medium text-brand-700 hover:underline">Manage admins &amp; Senior HR</Link>
+        </Panel>
       </div>
+
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Panel title="Configuration & security posture">
           <div className="grid grid-cols-3 gap-3 mb-4 text-xs">
@@ -79,12 +147,12 @@ const OverviewTab = ({ flash }) => {
             </ul>
           )}
         </Panel>
-        <Panel title="Privileged changes" action={<span className="text-[11px] text-[#64748B]">roles, onboarding, offboarding, policy</span>}>
+        <Panel title="Privileged changes" action={<Link to="/super-admin?tab=audit" className="text-[11px] font-medium text-brand-700 hover:underline">Search the audit log</Link>}>
           {data.privileged_events.length === 0 ? <p className="text-xs text-[#64748B]">No privileged changes yet.</p> : (
             <ul className="divide-y divide-[#F1F5F9]">
               {data.privileged_events.map((e) => (
                 <li key={e.id} className="py-2 text-xs flex justify-between gap-3">
-                  <span className="min-w-0 truncate"><span className="font-medium text-slate-900">{e.actor_name}</span> <span className="text-[#64748B]">{e.action.replace(/_/g, ' ')}</span></span>
+                  <span className="min-w-0 truncate"><span className="font-medium text-slate-900">{e.actor_name}</span> <span className="text-[#64748B]">{eventLabel(e)}</span></span>
                   <span className="text-[#94A3B8] shrink-0">{fmt(e.created_at)}</span>
                 </li>
               ))}
@@ -116,7 +184,7 @@ const AdminsTab = ({ flash }) => {
   const load = async () => {
     const [ov, emps] = await Promise.all([api.superAdmin.getOverview(), api.admin.listEmployees({ status: 'ACTIVE' })]);
     setAdmins(ov.data.admins);
-    setEveryone(emps.data.filter((e) => !['admin', 'super_admin'].includes(e.role)));
+    setEveryone(emps.data.filter((e) => !['admin', 'super_admin', 'hr_senior'].includes(e.role)));
   };
   useEffect(() => { load().catch((e) => flash(false, errText(e, 'Failed to load admins.'))); }, []);
 
@@ -136,7 +204,7 @@ const AdminsTab = ({ flash }) => {
 
   return (
     <div className="space-y-6">
-      <Panel title="Grant admin access">
+      <Panel title="Grant admin or Senior HR access">
         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
           <FormField label="Employee" className="flex-1">
             <select className="enterprise-input w-full" value={promote.id} onChange={(e) => setPromote({ ...promote, id: e.target.value })}>
@@ -146,16 +214,17 @@ const AdminsTab = ({ flash }) => {
           </FormField>
           <FormField label="Role">
             <select className="enterprise-input" value={promote.role} onChange={(e) => setPromote({ ...promote, role: e.target.value })}>
-              <option value="admin">Admin (HR / Ops)</option>
+              <option value="admin">Admin (operations)</option>
+              <option value="hr_senior">Senior HR (people)</option>
               <option value="super_admin">Super Admin</option>
             </select>
           </FormField>
           <PrimaryButton disabled={!promote.id} loading={busy}
             onClick={() => setRole(promote.id, promote.role, everyone.find((e) => e.id === promote.id)?.full_name)}>Grant</PrimaryButton>
         </div>
-        <p className="text-xs text-[#64748B] mt-3">Admins run people and accounts but cannot touch other admins, company policy or system settings. Every change is audit-logged.</p>
+        <p className="text-xs text-[#64748B] mt-3">Admins run Instagram accounts, clients and security. Senior HR runs people, teams, attendance and payroll. Neither can touch other admins, company policy or system settings. Every change is audit-logged.</p>
       </Panel>
-      <Panel title={`Admins (${admins.length})`}>
+      <Panel title={`Admins & Senior HR (${admins.length})`}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[#64748B] border-b border-[#E5E7EB]">
@@ -173,6 +242,8 @@ const AdminsTab = ({ flash }) => {
                         onChange={(e) => setRole(a.id, e.target.value, a.full_name)}>
                         <option value="super_admin">Super Admin</option>
                         <option value="admin">Admin</option>
+                        <option value="hr_senior">Senior HR</option>
+                        <option value="hr_junior">Demote to Junior HR</option>
                         <option value="manager">Demote to Team Lead</option>
                         <option value="employee">Demote to Employee</option>
                       </select>
@@ -227,7 +298,12 @@ const SettingsTab = ({ flash }) => {
       );
     }
     if (typeof s.default === 'number') {
-      return <input type="number" className="enterprise-input w-40" value={v} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value === '' ? '' : Number(e.target.value) })} />;
+      return (
+        <span className="inline-flex items-center gap-2">
+          <input type="number" aria-label={s.label} className="enterprise-input w-32" value={v} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value === '' ? '' : Number(e.target.value) })} />
+          {s.unit && <span className="text-xs text-[#64748B]">{s.unit}</span>}
+        </span>
+      );
     }
     if (Array.isArray(s.default)) {
       // List settings (e.g. content ideas): one item per line
@@ -254,23 +330,54 @@ const SettingsTab = ({ flash }) => {
         </div>
       );
     }
-    return <input className="enterprise-input w-full max-w-sm" value={v} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })} />;
+    return <input aria-label={s.label} className="enterprise-input w-full max-w-sm" value={v} placeholder={s.unit === 'HH:MM' ? 'Empty = flexible' : undefined} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })} />;
   };
 
+  const sections = items.reduce((acc, it) => {
+    (acc[it.section] = acc[it.section] || []).push(it);
+    return acc;
+  }, {});
+  const isChanged = (it) => JSON.stringify(it.value) !== JSON.stringify(draft[it.key]);
+  const isDefault = (it) => JSON.stringify(draft[it.key]) === JSON.stringify(it.default);
+
   return (
-    <Panel title="Company policy" action={<PrimaryButton disabled={!changed.length} loading={busy} onClick={save}>Save {changed.length ? `(${changed.length})` : ''}</PrimaryButton>}>
-      <div className="divide-y divide-[#F1F5F9]">
-        {items.map((s) => (
-          <div key={s.key} className="py-4 grid grid-cols-1 md:grid-cols-[18rem_1fr] gap-3">
-            <div>
-              <p className="text-sm font-medium text-slate-900">{s.key.replace(/_/g, ' ')}</p>
-              <p className="text-xs text-[#64748B] mt-0.5">{s.description}</p>
-            </div>
-            <div>{input(s)}</div>
-          </div>
-        ))}
+    <div className="space-y-5">
+      <div className="sticky top-16 z-20 -mx-1 px-1 py-2 bg-[#F5F6F9]/90 backdrop-blur flex flex-wrap items-center gap-2">
+        <nav aria-label="Policy sections" className="flex flex-wrap gap-1.5 mr-auto">
+          {Object.keys(sections).map((name) => (
+            <a key={name} href={`#policy-${name.replace(/\s+/g, '-').toLowerCase()}`}
+              className="h-8 px-3 inline-flex items-center rounded-full text-xs font-medium bg-white ring-1 ring-slate-200 text-slate-700 hover:ring-brand-300">{name}</a>
+          ))}
+        </nav>
+        {changed.length > 0 && <SecondaryButton size="sm" onClick={() => setDraft(Object.fromEntries(items.map((x) => [x.key, x.value])))}>Discard</SecondaryButton>}
+        <PrimaryButton size="sm" disabled={!changed.length} loading={busy} onClick={save}>Save{changed.length ? ` ${changed.length} change${changed.length === 1 ? '' : 's'}` : ''}</PrimaryButton>
       </div>
-    </Panel>
+      {Object.entries(sections).map(([name, list]) => (
+        <Panel key={name} title={<span id={`policy-${name.replace(/\s+/g, '-').toLowerCase()}`} className="scroll-mt-32">{name}</span>}>
+          <div className="divide-y divide-[#F1F5F9] -mt-2">
+            {list.map((it) => (
+              <div key={it.key} className="py-4 grid grid-cols-1 md:grid-cols-[20rem_1fr] gap-3">
+                <div>
+                  <p className="text-sm font-medium text-slate-900 flex items-center gap-2">
+                    {it.label}
+                    {isChanged(it) && <span className="w-2 h-2 rounded-full bg-amber-500" title="Unsaved change" aria-label="Unsaved change" />}
+                  </p>
+                  <p className="text-xs text-[#64748B] mt-0.5">{it.description}</p>
+                </div>
+                <div className="space-y-1.5">
+                  {input(it)}
+                  {!isDefault(it) && !Array.isArray(it.default) && (
+                    <button type="button" onClick={() => setDraft({ ...draft, [it.key]: it.default })} className="block text-[11px] text-slate-500 hover:text-slate-900 hover:underline">
+                      Reset to default ({typeof it.default === 'object' ? 'standard' : String(it.default === '' ? 'empty' : it.default)})
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ))}
+    </div>
   );
 };
 
