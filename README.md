@@ -1,5 +1,7 @@
 # Instagram Account Management Platform
 
+**[Project report · Instagram account management · Editorial workflow](PROJECT_REPORT.md)**
+
 An enterprise internal web platform built for companies managing thousands of Instagram accounts. It empowers employees to register, assign, and connect Instagram pages through official Meta OAuth flows while providing administrators with complete oversight, account allocation controls, approval workflows, and immutable audit logs.
 
 Designed to scale to **5,000 Instagram accounts** with each employee responsible for approximately **50–60 accounts**.
