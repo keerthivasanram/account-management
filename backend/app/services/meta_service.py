@@ -11,17 +11,19 @@ from app.repositories.verification_repo import VerificationRepository
 from app.repositories.audit_repo import AuditRepository
 from app.models.models import Employee, InstagramAccount, AccountConnection, OAuthState
 from app.schemas.connection import ConnectionStatus
+from app.core.permissions import is_admin
+from app.services.meta_config_service import load_meta_config
 
 class MetaIntegrationService:
     def __init__(self, db: Session):
         self.db = db
-        self.client = MetaIntegrationClient()
+        self.client = MetaIntegrationClient(load_meta_config(db))
         self.account_repo = AccountRepository(db)
         self.connection_repo = ConnectionRepository(db)
         self.verification_repo = VerificationRepository(db)
         self.audit_repo = AuditRepository(db)
 
-    def get_authorization_url(self, account_id: uuid.UUID, employee: Employee) -> Dict[str, str]:
+    def get_authorization_url(self, account_id: uuid.UUID, employee: Employee, return_to: Optional[str] = None) -> Dict[str, str]:
         """
         Generates official Meta Instagram OAuth authorization URL with a short-lived,
         single-use signed state parameter recorded in the database.
@@ -33,14 +35,14 @@ class MetaIntegrationService:
         # Check employee authorization: must be creator/registrar, assigned employee, or admin
         is_owner = (account.registered_by == employee.id)
         is_assigned = any(a.employee_id == employee.id and a.is_active for a in account.assignments)
-        if not (is_owner or is_assigned or employee.role == "admin"):
+        if not (is_owner or is_assigned or is_admin(employee)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You are not authorized to connect or manage this Instagram account."
             )
 
         # Generate signed state token
-        state_token = self.client.generate_state_token(str(account_id), str(employee.id))
+        state_token = self.client.generate_state_token(str(account_id), str(employee.id), return_to)
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(minutes=15)
 
@@ -284,6 +286,7 @@ class MetaIntegrationService:
         return {
             "success": True,
             "message": "Instagram Professional account connected successfully.",
+            "return_to": payload.get("return_to"),
             "account_id": account_id,
             "username": account.username,
             "connection_status": ConnectionStatus.CONNECTED.value,
@@ -303,7 +306,7 @@ class MetaIntegrationService:
         # Check authorization
         is_owner = (account.registered_by == employee.id)
         is_assigned = any(a.employee_id == employee.id and a.is_active for a in account.assignments)
-        if not (is_owner or is_assigned or employee.role == "admin"):
+        if not (is_owner or is_assigned or is_admin(employee)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Not authorized to disconnect this account."
